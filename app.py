@@ -26,11 +26,10 @@ def find_and_download(query: str):
     output_template = f"tracks/{file_id}.%(ext)s"
     final_path = f"tracks/{file_id}.mp3"
 
-    # Используем мобильный клиент YouTube, чтобы обойти антибот-защиту дата-центров
     cmd = [
         "yt-dlp",
+        "--cookies", "cookies.txt",
         f"ytsearch1:{query}",
-        "--extractor-args", "youtube:player_client=android,web",
         "-f", "bestaudio/best",
         "-x", "--audio-format", "mp3",
         "--audio-quality", "128K",
@@ -38,9 +37,8 @@ def find_and_download(query: str):
     ]
 
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=50)
-    
+
     if result.returncode != 0 or not os.path.exists(final_path):
-        # Выводим точную причину в логи Render и в ответ
         print("YT-DLP ERROR:", result.stderr)
         raise HTTPException(status_code=500, detail=result.stderr[-300:])
 
