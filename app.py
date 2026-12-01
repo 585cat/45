@@ -26,20 +26,32 @@ def find_and_download(query: str):
     output_template = f"tracks/{file_id}.%(ext)s"
     final_path = f"tracks/{file_id}.mp3"
 
-    cmd = [
+    # Попытка 1: YouTube через клиент Smart TV (работает без кук чаще других)
+    cmd_yt = [
         "yt-dlp",
-        "--cookies", "cookies.txt",
         f"ytsearch1:{query}",
+        "--extractor-args", "youtube:player_client=tv_embedded,mediaconnect",
         "-f", "bestaudio/best",
         "-x", "--audio-format", "mp3",
         "--audio-quality", "128K",
         "-o", output_template
     ]
+    subprocess.run(cmd_yt, capture_output=True, text=True, timeout=30)
 
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=50)
-
-    if result.returncode != 0 or not os.path.exists(final_path):
-        print("YT-DLP ERROR:", result.stderr)
-        raise HTTPException(status_code=500, detail=result.stderr[-300:])
+    # Попытка 2: Если YouTube заблокировал дата-центр Render, качаем с SoundCloud без кук
+    if not os.path.exists(final_path):
+        cmd_sc = [
+            "yt-dlp",
+            f"scsearch1:{query}",
+            "-f", "bestaudio/best",
+            "-x", "--audio-format", "mp3",
+            "--audio-quality", "128K",
+            "-o", output_template
+        ]
+        result = subprocess.run(cmd_sc, capture_output=True, text=True, timeout=30)
+        
+        if result.returncode != 0 or not os.path.exists(final_path):
+            print("ERROR:", result.stderr)
+            raise HTTPException(status_code=500, detail="Не удалось скачать трек ни с YouTube, ни с SoundCloud")
 
     return FileResponse(final_path, media_type="audio/mpeg", filename=f"{query}.mp3")
