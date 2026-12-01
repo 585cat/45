@@ -7,7 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI()
 
-# Разрешаем запросы с любого вашего сайта
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -27,19 +26,22 @@ def find_and_download(query: str):
     output_template = f"tracks/{file_id}.%(ext)s"
     final_path = f"tracks/{file_id}.mp3"
 
+    # Используем мобильный клиент YouTube, чтобы обойти антибот-защиту дата-центров
     cmd = [
         "yt-dlp",
         f"ytsearch1:{query}",
+        "--extractor-args", "youtube:player_client=android,web",
+        "-f", "bestaudio/best",
         "-x", "--audio-format", "mp3",
         "--audio-quality", "128K",
         "-o", output_template
     ]
 
-    try:
-        subprocess.run(cmd, check=True, timeout=45)
-        if not os.path.exists(final_path):
-            raise HTTPException(status_code=404, detail="Файл не создан")
-        
-        return FileResponse(final_path, media_type="audio/mpeg", filename=f"{query}.mp3")
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=50)
+    
+    if result.returncode != 0 or not os.path.exists(final_path):
+        # Выводим точную причину в логи Render и в ответ
+        print("YT-DLP ERROR:", result.stderr)
+        raise HTTPException(status_code=500, detail=result.stderr[-300:])
+
+    return FileResponse(final_path, media_type="audio/mpeg", filename=f"{query}.mp3")
